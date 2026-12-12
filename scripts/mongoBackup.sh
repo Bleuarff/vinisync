@@ -27,7 +27,7 @@ Archive $FILENAME created"
 if [ -z "$SCW_ACCESS_KEY" ] || [ -z "$SCW_SECRET_KEY" ]
 then
   echo "API key not defined"
-  exit
+  exit 1
 fi
 
 # Uploads a file to vni-backups bucket (Scaleway)
@@ -41,7 +41,6 @@ contentLength=`cat ${FILENAME} | wc -c`
 contentHash=`openssl dgst -sha256 -hex ${FILENAME} | sed 's/.* //'`
 contentType=`file -b --mime-type $FILENAME`
 # echo $contentType
-b64=`openssl md5 -binary "$FILENAME" | openssl base64`
 acl="private"
 
 date=`date -u +%Y%m%dT%H%M%SZ`
@@ -85,14 +84,17 @@ responseCode=$(curl   \
 -F "key=$DEST_FOLDER/$FILENAME" \
 -F acl=$acl \
 $key_and_sig_args  \
--F "content-md5= ${b64}" \
 -F "Policy=$p" \
 -F "file=@$FILENAME" \
 https://${endpoint})
 
-echo "${responseCode}"
+echo "HTTP ${responseCode}"
 
 if [ "$responseCode" = "204" ]; then
   rm $FILENAME
   echo "Success, delete local backup file"
+else
+  echo "Upload failed:" >&2
+  cat /tmp/upload_response.txt >&2
+  exit 1
 fi
